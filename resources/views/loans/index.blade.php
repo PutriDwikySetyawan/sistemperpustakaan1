@@ -1,4 +1,4 @@
- z  @extends('layouts.app')
+@extends('layouts.app')
 
 @section('content')
 <div class="max-w-5xl mx-auto p-6 bg-white rounded shadow">
@@ -32,57 +32,75 @@
                 </thead>
                 <tbody>
                     @foreach($loans as $loan)
-                        @php
-                            $expectedReturnDate = \Carbon\Carbon::parse($loan->returned_at);
-                            $now = \Carbon\Carbon::now();
-                            $isOverdue = false;
-                            $fine = 0;
-                            if ($loan->status === 'pinjam') {
-                                // For active loans, check if current date is more than 1 week past expected return date
-                                $overdueDate = $expectedReturnDate->copy()->addWeek();
-                                if ($now->gt($overdueDate)) {
-                                    $isOverdue = true;
-                                    $fine = 5000;
-                                }
-                            } elseif ($loan->status === 'kembali' && $loan->actual_returned_at) {
-                                // For returned loans, check if actual return date was more than 1 week past expected return date
-                                $actualReturnDate = \Carbon\Carbon::parse($loan->actual_returned_at);
-                                $overdueDate = $expectedReturnDate->copy()->addWeek();
-                                if ($actualReturnDate->gt($overdueDate)) {
-                                    $isOverdue = true;
-                                    $fine = 5000;
-                                }
-                            }
-                        @endphp
                         <tr class="border-b border-gray-200 hover:bg-gray-50">
                             <td class="py-3 px-6">{{ $loan->book->title }}</td>
                             <td class="py-3 px-6">{{ $loan->user->name }}</td>
                             <td class="py-3 px-6">{{ $loan->loaned_at }}</td>
                             <td class="py-3 px-6">
-                                @if($loan->status === 'kembali' && $loan->actual_returned_at)
+                                @if(($loan->status === 'kembali' || $loan->status === 'returned') && $loan->actual_returned_at)
                                     {{ $loan->actual_returned_at }} <small class="text-gray-500">(dikembalikan)</small>
                                 @else
                                     {{ $loan->returned_at ?? '-' }}
                                 @endif
                             </td>
-                            <td class="py-3 px-6 capitalize">{{ $loan->status }}</td>
+                            <td class="py-3 px-6">
+                                @if($loan->status === 'kembali' || $loan->status === 'returned')
+                                    Kembali
+                                @elseif($loan->status === 'pending')
+                                    Menunggu Persetujuan
+                                @elseif($loan->status === 'rejected')
+                                    Ditolak
+                                @elseif($loan->status === 'approved')
+                                    Disetujui
+                                @else
+                                    {{ ucfirst($loan->status) }}
+                                @endif
+                            </td>
                             <td class="py-3 px-6 text-red-600 font-semibold">
-                                {{ $isOverdue ? 'Rp ' . number_format($fine, 0, ',', '.') : '-' }}
+                                @if($loan->calculate_fine > 0)
+                                    @if($loan->is_paid)
+                                        <span class="text-green-600">Dibayar</span>
+                                    @else
+                                        Rp {{ number_format($loan->calculate_fine, 0, ',', '.') }}
+                                    @endif
+                                @else
+                                    -
+                                @endif
                             </td>
                             <td class="py-3 px-6">
-                                @if($loan->status === 'pinjam')
+                                @if($loan->status === 'pending' && Auth::user()->role === 'admin')
+                                    <form action="{{ route('loans.approve', $loan->id) }}" method="POST" class="inline mr-2">
+                                        @csrf
+                                        <button type="submit" class="border-2 border-green-500 text-black px-3 py-1 rounded hover:bg-green-50 transition text-sm">
+                                            Setujui
+                                        </button>
+                                    </form>
+                                    <form action="{{ route('loans.reject', $loan->id) }}" method="POST" class="inline">
+                                        @csrf
+                                        <button type="submit" class="border-2 border-red-500 text-black px-3 py-1 rounded hover:bg-red-50 transition text-sm">
+                                            Tolak
+                                        </button>
+                                    </form>
+                                @elseif($loan->status === 'pinjam')
                                     @if(Auth::user()->role === 'admin' || Auth::user()->role === 'guru' || (Auth::user()->role === 'siswa' && $loan->user_id === Auth::id()))
                                         <form action="{{ route('loans.return', ['loanId' => $loan->id]) }}" method="POST" class="inline">
                                             @csrf
-                                            <button type="submit" class="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 transition text-sm">
-                                                Kembalikan
+                                            <button type="submit" class="border-2 border-green-500 text-black px-3 py-1 rounded hover:bg-green-50 transition text-sm">
+                                                Kembalikan Buku
                                             </button>
                                         </form>
                                     @else
                                         <span class="text-gray-500 text-sm">-</span>
                                     @endif
+                                @elseif(Auth::user()->role === 'admin' && $loan->calculate_fine > 0 && !$loan->is_paid)
+                                    <form action="{{ route('loans.payFine', $loan->id) }}" method="POST" class="inline">
+                                        @csrf
+                                        <button type="submit" class="border-2 border-blue-500 text-black px-3 py-1 rounded hover:bg-blue-50 transition text-sm">
+                                            Bayar Denda
+                                        </button>
+                                    </form>
                                 @else
-                                    <span class="text-gray-500 text-sm">Sudah dikembalikan</span>
+                                    <span class="text-gray-500 text-sm">-</span>
                                 @endif
                             </td>
                         </tr>

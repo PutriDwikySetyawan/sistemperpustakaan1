@@ -40,9 +40,9 @@
                         @if($book->cover) {{-- pastikan ada field cover/path --}}
                             <img src="{{ asset('storage/' . $book->cover) }}"
                                  alt="{{ $book->title }}"
-                                 class="w-full h-48 object-cover rounded mb-3">
+                                 class="w-full aspect-[3/4] object-cover rounded mb-3">
                         @else
-                            <div class="w-full h-48 bg-gray-200 flex items-center justify-center rounded mb-3">
+                            <div class="w-full aspect-[3/4] bg-gray-200 flex items-center justify-center rounded mb-3">
                                 <span class="text-gray-500">Tidak ada gambar</span>
                             </div>
                         @endif

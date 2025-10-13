@@ -12,64 +12,81 @@
         <table class="w-full border-collapse border border-gray-300">
             <thead>
                 <tr class="bg-gray-100">
+                    @if(Auth::user()->role === 'admin')
+                        <th class="border border-gray-300 px-4 py-2 text-left">Peminjam</th>
+                    @endif
                     <th class="border border-gray-300 px-4 py-2 text-left">Judul Buku</th>
                     <th class="border border-gray-300 px-4 py-2 text-left">Tanggal Pinjam</th>
                     <th class="border border-gray-300 px-4 py-2 text-left">Tanggal Pengembalian</th>
                     <th class="border border-gray-300 px-4 py-2 text-left">Status</th>
                     <th class="border border-gray-300 px-4 py-2 text-left">Denda</th>
+                    @if(Auth::user()->role === 'admin')
                     <th class="border border-gray-300 px-4 py-2 text-left">Aksi</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
                 @foreach($loans as $loan)
-                    @php
-                        $expectedReturnDate = \Carbon\Carbon::parse($loan->returned_at);
-                        $now = \Carbon\Carbon::now();
-                        $isOverdue = false;
-                        $fine = 0;
-                        if ($loan->status === 'pinjam') {
-                            // For active loans, check if current date is more than 1 week past expected return date
-                            $overdueDate = $expectedReturnDate->copy()->addWeek();
-                            if ($now->gt($overdueDate)) {
-                                $isOverdue = true;
-                                $fine = 5000;
-                            }
-                        } elseif ($loan->status === 'kembali' && $loan->actual_returned_at) {
-                            // For returned loans, check if actual return date was more than 1 week past expected return date
-                            $actualReturnDate = \Carbon\Carbon::parse($loan->actual_returned_at);
-                            $overdueDate = $expectedReturnDate->copy()->addWeek();
-                            if ($actualReturnDate->gt($overdueDate)) {
-                                $isOverdue = true;
-                                $fine = 5000;
-                            }
-                        }
-                    @endphp
                     <tr>
+                        @if(Auth::user()->role === 'admin')
+                            <td class="border border-gray-300 px-4 py-2">{{ $loan->user->name }}</td>
+                        @endif
                         <td class="border border-gray-300 px-4 py-2">{{ $loan->book ? $loan->book->title : 'Buku tidak ditemukan' }}</td>
-                        <td class="border border-gray-300 px-4 py-2">{{ $loan->loaned_at }}</td>
+                        <td class="border border-gray-300 px-4 py-2">{{ $loan->loaned_at->toDateString() }}</td>
                         <td class="border border-gray-300 px-4 py-2">
-                            @if($loan->status === 'kembali' && $loan->actual_returned_at)
-                                {{ $loan->actual_returned_at }} <small class="text-gray-500">(dikembalikan)</small>
+                            {{ $loan->returned_at ? $loan->returned_at->toDateString() : '-' }}
+                        </td>
+                        <td class="border border-gray-300 px-4 py-2">
+                            @if($loan->status === 'kembali' || $loan->status === 'returned')
+                                Kembali
+                            @elseif($loan->status === 'pending')
+                                Menunggu Persetujuan
+                            @elseif($loan->status === 'rejected')
+                                Ditolak
+                            @elseif($loan->status === 'approved')
+                                Disetujui
                             @else
-                                {{ $loan->returned_at ?? '-' }}
+                                {{ ucfirst($loan->status) }}
                             @endif
                         </td>
-                        <td class="border border-gray-300 px-4 py-2">{{ ucfirst($loan->status) }}</td>
                         <td class="border border-gray-300 px-4 py-2 text-red-600 font-semibold">
-                            {{ $isOverdue ? 'Rp ' . number_format($fine, 0, ',', '.') : '-' }}
+                            @if($loan->status === 'kembali')
+                                @if($loan->fine_amount > 0)
+                                    @if($loan->is_paid)
+                                        <span class="text-green-600">Dibayar</span>
+                                    @else
+                                        Rp {{ number_format($loan->fine_amount, 0, ',', '.') }}
+                                    @endif
+                                @else
+                                    Rp 0
+                                @endif
+                            @else
+                                @if($loan->calculate_fine > 0)
+                                    Rp {{ number_format($loan->calculate_fine, 0, ',', '.') }}
+                                @else
+                                    -
+                                @endif
+                            @endif
                         </td>
+                        @if(Auth::user()->role === 'admin')
                         <td class="border border-gray-300 px-4 py-2">
                             @if($loan->status === 'pinjam')
                                 <form action="{{ route('loans.return', $loan->id) }}" method="POST" class="inline">
                                     @csrf
-                                    <button type="submit" class="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 transition text-sm">
-                                        Kembalikan
+                                    <button type="submit" class="border-2 px-3 py-1 rounded transition text-sm border-green-500 text-green-700 hover:bg-green-50">
+                                        Kembalikan Buku
                                     </button>
                                 </form>
+                            @elseif($loan->status === 'kembali' || $loan->status === 'returned')
+                                <span class="text-green-500 text-sm">Sudah Dikembalikan</span>
+                                @if($loan->actual_returned_at)
+                                    <br><small class="text-gray-500">{{ $loan->actual_returned_at->toDateString() }} (dikembalikan)</small>
+                                @endif
                             @else
-                                <span class="text-gray-500 text-sm">Sudah dikembalikan</span>
+                                <span class="text-gray-500 text-sm">Tidak dapat dikembalikan</span>
                             @endif
                         </td>
+                        @endif
                     </tr>
                 @endforeach
             </tbody>

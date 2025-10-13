@@ -18,6 +18,11 @@ class Book extends Model
         'isbn',
     ];
 
+    protected $casts = [
+        'stock' => 'integer',
+        'year' => 'integer',
+    ];
+
     /**
      * Relasi: satu buku bisa dipinjam di banyak loan.
      */

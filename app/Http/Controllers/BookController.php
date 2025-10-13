@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Book;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Intervention\Image\ImageManager;
+use Intervention\Image\Drivers\Gd\Driver;
 
 class BookController extends Controller
 {
@@ -41,7 +44,10 @@ class BookController extends Controller
 
     // Simpan file cover jika ada
     if ($request->hasFile('cover')) {
-        $path = $request->file('cover')->store('covers', 'public'); 
+        $path = $request->file('cover')->store('covers', 'public');
+        $fullPath = storage_path('app/public/' . $path);
+        $manager = new ImageManager(new Driver());
+        $image = $manager->read($fullPath)->resize(300, 400)->save($fullPath);
         $validated['cover'] = $path;  // masukkan path ke array validated
     }
 
@@ -73,7 +79,14 @@ class BookController extends Controller
     ]);
 
     if ($request->hasFile('cover')) {
+        // Hapus cover lama jika ada
+        if ($book->cover) {
+            Storage::disk('public')->delete($book->cover);
+        }
         $path = $request->file('cover')->store('covers', 'public');
+        $fullPath = storage_path('app/public/' . $path);
+        $manager = new ImageManager(new Driver());
+        $image = $manager->read($fullPath)->resize(300, 400)->save($fullPath);
         $validated['cover'] = $path;
     }
 
@@ -88,6 +101,11 @@ class BookController extends Controller
      */
     public function destroy(Book $book)
     {
+        // Hapus cover jika ada
+        if ($book->cover) {
+            Storage::disk('public')->delete($book->cover);
+        }
+
         $book->delete();
 
         return back()->with('success', 'Buku berhasil dihapus.');

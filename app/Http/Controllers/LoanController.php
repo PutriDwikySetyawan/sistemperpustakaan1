@@ -2,108 +2,240 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\Request;
 use App\Models\Loan;
 use App\Models\Book;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class LoanController extends Controller
 {
+    /**
+     * Display a listing of the resource.
+     */
     public function index()
     {
-        /** @var \App\Models\User $user */
-        $user = Auth::user();
-
-        if ($user && ($user->role === 'admin' || $user->role === 'guru')) {
-            $loans = Loan::with(['user', 'book'])->latest()->paginate(15);
-        } else {
-            $loans = $user->loans()->with('book')->latest()->paginate(15);
-        }
-
+        $loans = Loan::with(['user', 'book'])->latest()->paginate(10);
         return view('loans.index', compact('loans'));
     }
 
+    /**
+     * Show the form for creating a new resource.
+     */
     public function create()
     {
         $books = Book::where('stock', '>', 0)->get();
         return view('loans.create', compact('books'));
     }
 
+    /**
+     * Store a newly created resource in storage.
+     */
     public function store(Request $request)
     {
         $request->validate([
-            'book_id'    => 'required|exists:books,id',
-            'loan_date'  => 'nullable|date', // tambahan validasi tanggal
+            'book_id' => 'required|exists:books,id',
+            'loan_date' => 'required|date',
             'return_date' => 'required|date|after:loan_date',
-            'user_id'    => 'nullable|exists:users,id'
+            'user_id' => 'nullable|exists:users,id',
         ]);
 
-        /** @var User $user */
-        $user = Auth::user();
-        $loanUserId = $request->user_id ?? $user->id;
-
+        $userId = $request->user_id ?? Auth::id();
+        $user = User::findOrFail($userId);
         $book = Book::findOrFail($request->book_id);
-        if ($book->stock < 1) {
-            return back()->withErrors(['book_id' => 'Stok tidak cukup']);
+
+        if ($book->stock <= 0) {
+            return back()->withErrors(['book_id' => 'Buku tidak tersedia.']);
         }
+        $status = ($user->role === 'siswa') ? 'pending' : 'pinjam';
 
-        // buat loan
-        Loan::create([
-            'user_id'   => $loanUserId,
-            'book_id'   => $book->id,
-            'loaned_at' => $request->loan_date ?? now()->toDateString(),
-            'returned_at' => $request->return_date,
-            'status'    => 'pinjam'
-        ]);
+        DB::transaction(function () use ($userId, $request, $book, $status) {
+            Loan::create([
+                'user_id' => $userId,
+                'book_id' => $book->id,
+                'loaned_at' => $request->loan_date,
+                'returned_at' => $request->return_date,
+                'status' => $status,
+            ]);
 
-        // kurangi stok
-        $book->decrement('stock');
+            if ($status === 'pinjam') {
+                $book->decrement('stock');
+            }
+        });
 
-        return redirect()
-            ->route('loans.index')
-            ->with('success', 'Peminjaman dicatat berhasil.');
+        $message = ($status === 'pending') ? 'Permintaan peminjaman menunggu persetujuan admin.' : 'Peminjaman berhasil diajukan.';
+
+        return redirect()->route('loans.history')->with('success', $message);
     }
 
-    // ✅ Tambahan: untuk menampilkan riwayat peminjaman siswa dan guru
+    /**
+     * Display the specified resource.
+     */
+    public function show(Loan $loan)
+    {
+        //
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(Loan $loan)
+    {
+        $books = Book::where('stock', '>', 0)->get();
+        return view('loans.edit', compact('loan', 'books'));
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, Loan $loan)
+    {
+        $request->validate([
+            'book_id' => 'required|exists:books,id',
+            'loan_date' => 'required|date',
+            'return_date' => 'required|date|after:loan_date',
+        ]);
+
+        $book = Book::findOrFail($request->book_id);
+
+        DB::transaction(function () use ($request, $loan, $book) {
+            $loan->update([
+                'book_id' => $book->id,
+                'loaned_at' => $request->loan_date,
+                'returned_at' => $request->return_date,
+            ]);
+
+            // Handle stock if book changed
+            if ($loan->getOriginal('book_id') != $book->id) {
+                $oldBook = Book::find($loan->getOriginal('book_id'));
+                $oldBook->increment('stock');
+                $book->decrement('stock');
+            }
+        });
+
+        return redirect()->route('loans.index')->with('success', 'Peminjaman berhasil diperbarui.');
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(Loan $loan)
+    {
+        DB::transaction(function () use ($loan) {
+            $book = $loan->book;
+            $loan->delete();
+            $book->increment('stock');
+        });
+
+        return redirect()->route('loans.index')->with('success', 'Peminjaman berhasil dihapus.');
+    }
+
+    /**
+     * Display loan history.
+     */
     public function history()
     {
-        /** @var \App\Models\User $user */
-        $user = Auth::user();
-        if ($user && ($user->role === 'admin' || $user->role === 'guru')) {
-            $loans = Loan::with(['user', 'book'])->latest()->paginate(15);
+        if (Auth::user()->role === 'admin') {
+            $loans = Loan::with(['user', 'book'])->latest()->paginate(10);
         } else {
-            $loans = $user->loans()->with('book')->latest()->paginate(10);
+            $loans = Loan::with(['user', 'book'])->where('user_id', Auth::id())->latest()->paginate(10);
         }
-
         return view('loans.history', compact('loans'));
     }
 
-    // ✅ Tambahan: untuk mengembalikan buku
-    public function returnBook($loanId)
+    /**
+     * Return a book.
+     */
+    public function returnBook(Request $request, $loanId)
     {
         $loan = Loan::findOrFail($loanId);
 
-        // Pastikan hanya admin, guru, atau siswa yang meminjam buku tersebut yang bisa mengembalikan
-        $user = Auth::user();
-        if (!in_array($user->role, ['admin', 'guru']) && !($user->role === 'siswa' && $loan->user_id === $user->id)) {
-            abort(403, 'Unauthorized');
+        if ($loan->user_id != Auth::id() && Auth::user()->role !== 'admin') {
+            abort(403);
         }
 
-        // Pastikan status masih pinjam
-        if ($loan->status !== 'pinjam') {
-            return back()->withErrors(['loan' => 'Buku sudah dikembalikan sebelumnya.']);
+        // Calculate fine based on actual return date
+        $expectedReturn = \Carbon\Carbon::parse($loan->returned_at);
+        $actualReturn = now();
+        $daysLate = max(0, $actualReturn->diffInDays($expectedReturn, false));
+
+        $fineAmount = 0;
+        if ($daysLate >= 1) {
+            $fineAmount = $daysLate * 5000;
         }
 
-        // Update status
         $loan->update([
+            'actual_returned_at' => $actualReturn,
             'status' => 'kembali',
-            'actual_returned_at' => now()->toDateString()
+            'fine_amount' => $fineAmount,
         ]);
 
-        // Tambahkan stok buku kembali
         $loan->book->increment('stock');
 
-        return back()->with('success', 'buku sudah di kembalikan');
+        if (Auth::user()->role === 'admin') {
+            return redirect()->route('loans.index')->with('success', 'Buku berhasil dikembalikan.');
+        }
+
+        return redirect()->route('loans.history')->with('success', 'Buku berhasil dikembalikan.');
+    }
+
+    /**
+     * Approve a loan (admin only).
+     */
+    public function approve($id)
+    {
+        $loan = Loan::findOrFail($id);
+
+        if ($loan->status !== 'pending') {
+            return redirect()->back()->with('error', 'Hanya peminjaman pending yang bisa disetujui.');
+        }
+
+        DB::transaction(function () use ($loan) {
+            $loan->update(['status' => 'pinjam']);
+            $loan->book->decrement('stock');
+        });
+
+        return redirect()->back()->with('success', 'Peminjaman disetujui dan stok buku berkurang.');
+    }
+
+    /**
+     * Reject a loan (admin only).
+     */
+    public function reject($id)
+    {
+        if (Auth::user()->role !== 'admin') {
+            abort(403);
+        }
+
+        $loan = Loan::findOrFail($id);
+
+        if ($loan->status !== 'pending') {
+            return redirect()->back()->with('error', 'Hanya peminjaman pending yang bisa ditolak.');
+        }
+
+        $loan->update(['status' => 'rejected']);
+
+        return redirect()->back()->with('success', 'Peminjaman ditolak.');
+    }
+
+    /**
+     * Pay fine for a loan (admin only).
+     */
+    public function payFine($id)
+    {
+        if (Auth::user()->role !== 'admin') {
+            abort(403);
+        }
+
+        $loan = Loan::findOrFail($id);
+
+        if ($loan->fine_amount <= 0 || $loan->fine_paid_at) {
+            return redirect()->back()->with('error', 'Tidak ada denda untuk dibayar atau sudah dibayar.');
+        }
+
+        $loan->update(['fine_paid_at' => now()]);
+
+        return redirect()->back()->with('success', 'Denda berhasil dicatat sebagai dibayar.');
     }
 }

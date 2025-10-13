@@ -23,11 +23,13 @@
 
                             <!-- Cover -->
                             @if($book->cover)
-                                <img src="{{ asset('storage/' . $book->cover) }}"
-                                     alt="{{ $book->title }}"
-                                     class="w-full h-32 object-cover rounded mb-3">
+                                <div class="w-full aspect-[3/4] overflow-hidden rounded mb-3">
+                                    <img src="{{ asset('storage/' . $book->cover) }}"
+                                         alt="{{ $book->title }}"
+                                         class="w-full h-full object-cover">
+                                </div>
                             @else
-                                <div class="w-full h-32 bg-gray-200 flex items-center justify-center rounded mb-3">
+                                <div class="w-full aspect-[3/4] bg-gray-200 flex items-center justify-center rounded mb-3">
                                     <span class="text-gray-500 text-sm">Tidak ada gambar</span>
                                 </div>
                             @endif

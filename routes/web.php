@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\LoanController;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\AuthController;
@@ -8,7 +9,8 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\BookController;
-use App\Http\Controllers\LoanController;
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\GuruController;
 
 // =====================
 // AUTH ROUTES
@@ -52,13 +54,33 @@ Route::middleware(['auth'])->group(function () {
 });
 
 // =====================
-// BOOKS MANAGEMENT (Admin)
+// BOOKS & LOANS MANAGEMENT
 // =====================
 Route::middleware(['auth'])->group(function () {
     Route::resource('books', BookController::class);
     Route::resource('loans', LoanController::class)->except(['show']);
     Route::get('loans/history', [LoanController::class, 'history'])->name('loans.history');
     Route::post('loans/{loanId}/return', [LoanController::class, 'returnBook'])->name('loans.return');
+
+    // Guru history route
+    Route::get('guru/loans/history', [GuruController::class, 'history'])->name('guru.loans.history');
+
+    // ✅ Tambahan: Validasi admin untuk peminjaman siswa
+    Route::post('/admin/loans/{id}/approve', [LoanController::class, 'approve'])
+        ->name('loans.approve')
+        ->middleware(['auth', 'role:admin']);
+
+    Route::post('/admin/loans/{id}/reject', [LoanController::class, 'reject'])
+        ->name('loans.reject')
+        ->middleware(['auth', 'role:admin']);
+
+    Route::post('/admin/loans/{id}/pay-fine', [LoanController::class, 'payFine'])
+        ->name('loans.payFine')
+        ->middleware(['auth', 'role:admin']);
+
+    Route::get('/admin/fines', [AdminController::class, 'fines'])
+        ->name('admin.fines')
+        ->middleware(['auth', 'role:admin']);
 });
 
 // =====================

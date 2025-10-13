@@ -15,9 +15,9 @@ class GuruController extends Controller
     public function history()
     {
         // Pakai Auth::id() agar lebih jelas
-        $loans = Loan::where('user_id', Auth::id())
+        $loans = Loan::with(['user', 'book'])->where('user_id', Auth::id())
                      ->latest()
-                     ->get();
+                     ->paginate(10);
 
         return view('loans.history', compact('loans'));
     }

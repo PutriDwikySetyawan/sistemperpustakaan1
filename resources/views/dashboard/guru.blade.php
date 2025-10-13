@@ -23,7 +23,7 @@
         <div class="bg-yellow-50 p-6 rounded shadow text-center">
             <h3 class="text-lg font-semibold mb-2 text-yellow-800">📖 Riwayat Peminjaman</h3>
             <p class="text-gray-600 mb-4">Lihat daftar buku yang pernah Anda pinjam.</p>
-            <a href="{{ route('loans.history') }}" class="inline-block px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600">Lihat Riwayat</a>
+            <a href="{{ route('guru.loans.history') }}" class="inline-block px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600">Lihat Riwayat</a>
         </div>
     </div>
 
