@@ -35,12 +35,12 @@
                         <tr class="border-b border-gray-200 hover:bg-gray-50">
                             <td class="py-3 px-6">{{ $loan->book->title }}</td>
                             <td class="py-3 px-6">{{ $loan->user->name }}</td>
-                            <td class="py-3 px-6">{{ $loan->loaned_at }}</td>
+                            <td class="py-3 px-6">{{ $loan->loaned_at->toDateString() }}</td>
                             <td class="py-3 px-6">
-                                @if(($loan->status === 'kembali' || $loan->status === 'returned') && $loan->actual_returned_at)
-                                    {{ $loan->actual_returned_at }} <small class="text-gray-500">(dikembalikan)</small>
+                                @if($loan->status === 'kembali' || $loan->status === 'returned')
+                                    {{ $loan->actual_returned_at ? $loan->actual_returned_at->toDateString() : ($loan->returned_at ? $loan->returned_at->toDateString() : '-') }}
                                 @else
-                                    {{ $loan->returned_at ?? '-' }}
+                                    {{ $loan->returned_at ? $loan->returned_at->toDateString() : '-' }}
                                 @endif
                             </td>
                             <td class="py-3 px-6">
@@ -92,6 +92,8 @@
                                     @else
                                         <span class="text-gray-500 text-sm">-</span>
                                     @endif
+                                @elseif($loan->status === 'kembali' || $loan->status === 'returned')
+                                    <span class="text-green-500 text-sm">Dikembalikan</span>
                                 @elseif(Auth::user()->role === 'admin' && $loan->calculate_fine > 0 && !$loan->is_paid)
                                     <form action="{{ route('loans.payFine', $loan->id) }}" method="POST" class="inline">
                                         @csrf

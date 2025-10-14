@@ -35,8 +35,8 @@
                             @endphp
                             <tr class="border-b border-gray-200 hover:bg-gray-50">
                                 <td class="py-3 px-6">{{ $loan->book ? $loan->book->title : 'Buku tidak ditemukan' }}</td>
-                                <td class="py-3 px-6">{{ $loan->loaned_at }}</td>
-                                <td class="py-3 px-6">{{ $loan->returned_at }}</td>
+                                <td class="py-3 px-6">{{ $loan->loaned_at->toDateString() }}</td>
+                                <td class="py-3 px-6">{{ $loan->returned_at ? $loan->returned_at->toDateString() : '-' }}</td>
                                 <td class="py-3 px-6 text-red-600 font-semibold">
                                     {{ $isOverdue ? 'Rp ' . number_format($fine, 0, ',', '.') : '-' }}
                                 </td>

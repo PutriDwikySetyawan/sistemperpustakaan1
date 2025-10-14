@@ -22,6 +22,11 @@
                     ⬅️ Kembali ke Dashboard Admin
                 </a>
             </div>
+        @elseif(Auth::check() && Auth::user()->role === 'guru')
+            <a href="{{ route('guru.dashboard') }}"
+               class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                ⬅️ Kembali ke Dashboard Guru
+            </a>
         @else
             <a href="{{ route('siswa.dashboard') }}"
                class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">

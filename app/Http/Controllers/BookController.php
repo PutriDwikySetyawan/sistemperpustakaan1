@@ -46,8 +46,13 @@ class BookController extends Controller
     if ($request->hasFile('cover')) {
         $path = $request->file('cover')->store('covers', 'public');
         $fullPath = storage_path('app/public/' . $path);
-        $manager = new ImageManager(new Driver());
-        $image = $manager->read($fullPath)->resize(300, 400)->save($fullPath);
+        try {
+            $manager = new ImageManager(new Driver());
+            $image = $manager->read($fullPath)->resize(300, 400)->save($fullPath);
+        } catch (\Exception $e) {
+            // Jika GD gagal, tetap simpan path tanpa resize
+            // Log error jika perlu
+        }
         $validated['cover'] = $path;  // masukkan path ke array validated
     }
 
@@ -85,8 +90,13 @@ class BookController extends Controller
         }
         $path = $request->file('cover')->store('covers', 'public');
         $fullPath = storage_path('app/public/' . $path);
-        $manager = new ImageManager(new Driver());
-        $image = $manager->read($fullPath)->resize(300, 400)->save($fullPath);
+        try {
+            $manager = new ImageManager(new Driver());
+            $image = $manager->read($fullPath)->resize(300, 400)->save($fullPath);
+        } catch (\Exception $e) {
+            // Jika GD gagal, tetap simpan path tanpa resize
+            // Log error jika perlu
+        }
         $validated['cover'] = $path;
     }
 

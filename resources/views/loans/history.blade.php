@@ -34,7 +34,11 @@
                         <td class="border border-gray-300 px-4 py-2">{{ $loan->book ? $loan->book->title : 'Buku tidak ditemukan' }}</td>
                         <td class="border border-gray-300 px-4 py-2">{{ $loan->loaned_at->toDateString() }}</td>
                         <td class="border border-gray-300 px-4 py-2">
-                            {{ $loan->returned_at ? $loan->returned_at->toDateString() : '-' }}
+                            @if($loan->status === 'kembali' || $loan->status === 'returned')
+                                {{ $loan->actual_returned_at ? $loan->actual_returned_at->toDateString() : '-' }}
+                            @else
+                                {{ $loan->returned_at ? $loan->returned_at->toDateString() : '-' }}
+                            @endif
                         </td>
                         <td class="border border-gray-300 px-4 py-2">
                             @if($loan->status === 'kembali' || $loan->status === 'returned')
@@ -78,10 +82,7 @@
                                     </button>
                                 </form>
                             @elseif($loan->status === 'kembali' || $loan->status === 'returned')
-                                <span class="text-green-500 text-sm">Sudah Dikembalikan</span>
-                                @if($loan->actual_returned_at)
-                                    <br><small class="text-gray-500">{{ $loan->actual_returned_at->toDateString() }} (dikembalikan)</small>
-                                @endif
+                                <span class="text-green-500 text-sm">Dikembalikan</span>
                             @else
                                 <span class="text-gray-500 text-sm">Tidak dapat dikembalikan</span>
                             @endif
